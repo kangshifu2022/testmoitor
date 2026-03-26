@@ -1,0 +1,53 @@
+workflows:
+  ios-adhoc:
+    name: 1monitor iOS Ad Hoc Build
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic_api_key  # ← 激活账号后在 Codemagic 后台填写
+
+    environment:
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: com.onemonitor.myfirstapp
+      vars:
+        XCODE_PROJECT: "MyFirstApp.xcodeproj"
+        XCODE_SCHEME: "1monitor"
+      xcode: latest
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+
+    scripts:
+      - name: Build Ad Hoc IPA
+        script: |
+          xcode-project use-profiles
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -archivePath "$CM_BUILD_DIR/1monitor.xcarchive" \
+            archive \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=$CM_TEAM_ID
+          xcodebuild \
+            -exportArchive \
+            -archivePath "$CM_BUILD_DIR/1monitor.xcarchive" \
+            -exportOptionsPlist /Users/builder/export_options.plist \
+            -exportPath "$CM_BUILD_DIR/ipa"
+
+    artifacts:
+      - $CM_BUILD_DIR/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      email:
+        recipients:
+          - your@email.com  # ← 改成你的邮箱
+        notify:
+          success: true
+          failure: true
